@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"strings"
+
+	"github.com/navin1573/pokedexcli/internal/pokeapi"
 )
 
 type cliCommand struct {
@@ -14,28 +16,33 @@ type cliCommand struct {
 }
 
 type config struct {
-	commands map[string]cliCommand
+	commands         map[string]cliCommand
+	pokeapiClient       pokeapi.Client
+	nextLocationsURL *string
+	prevLocationsURL *string
 }
 
 func startRepl(cfg *config) {
-	sc := bufio.NewScanner(os.Stdin)
+	reader := bufio.NewScanner(os.Stdin)
 	for {
 		fmt.Print("Pokedex > ")
-		sc.Scan()
-		input := cleanInput(sc.Text())
-		if len(input) == 0 {
+		reader.Scan()
+
+		words := cleanInput(reader.Text())
+		if len(words) == 0 {
 			continue
 		}
-		commandName := input[0]
-		cmd, ok := cfg.commands[commandName]
-		if ok {
-			err := cmd.callback(cfg)
-			if err != nil {
-				fmt.Println("Error: ", err)
-			}
-			continue
-		} else {
+
+		commandName := words[0]
+
+		command, exists := cfg.commands[commandName]
+		if !exists {
 			fmt.Println("Unknown command")
+			continue
+		}
+		err := command.callback(cfg)
+		if err != nil {
+			fmt.Println(err)
 		}
 	}
 }
@@ -51,6 +58,16 @@ func getCommands() map[string]cliCommand {
 			name:        "help",
 			description: "Displays a help message",
 			callback:    commandHelp,
+		},
+		"map": {
+			name:        "map",
+			description: "Get the next page locations",
+			callback:    commandMapf,
+		},
+		"mapb": {
+			name:        "mapb",
+			description: "Get the previous page locations",
+			callback:    commandMapb,
 		},
 	}
 }
